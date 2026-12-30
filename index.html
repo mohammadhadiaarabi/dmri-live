@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dMRI Live</title>
+<meta name="description" content="New papers, preprints and software for diffusion MRI, tractography and connectomes, read live from open sources.">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{--bg:#f6f7f8;--panel:#fff;--ink:#17202a;--mute:#5b6773;--line:#dde2e6;--accent:#1f5fbf;--on:#fff;
+ --paper:#1f5fbf;--preprint:#1c7a4a;--software:#b8342c;--release:#8a5a00;--new:#fff3cd;--newink:#6b4a00;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#11161b;--panel:#1a2128;--ink:#e8edf1;--mute:#9aa8b4;--line:#2d3740;--accent:#7fb0ff;--on:#0d1218;
+ --paper:#7fb0ff;--preprint:#6fd29b;--software:#ff9188;--release:#f0bf5f;--new:#4a3a10;--newink:#ffe29a;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding-top:16px;padding-bottom:16px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+h1+p{margin:0;color:var(--mute);font-size:14px}
+.live{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mute)}
+.btn{background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;min-height:36px}
+.btn:hover{border-color:var(--accent)}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px;padding-top:24px;padding-bottom:60px}
+aside h2{font-size:14px;margin:0 0 8px}
+aside section{margin-bottom:24px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:4px 9px;font-size:13px;cursor:pointer;min-height:30px}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.hint{color:var(--mute);font-size:13px;margin:8px 0 0}
+.src{list-style:none;margin:0;padding:0;font-size:13px}
+.src li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.src span:last-child{color:var(--mute);text-align:right}
+.src .bad{color:var(--software)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.bar input[type=search]{flex:1 1 220px;min-width:0;padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.bar select{padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:4px}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:8px 10px;cursor:pointer;color:var(--mute)}
+.tab[aria-pressed=true]{color:var(--ink);border-color:var(--accent);font-weight:600}
+.tab small{font-variant-numeric:tabular-nums;font-weight:400}
+.day{font-size:14px;font-weight:600;margin:24px 0 4px;color:var(--mute)}
+article{padding:14px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+article h3{margin:0;font-size:17px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+article h3 a{text-decoration:none}article h3 a:hover{text-decoration:underline}
+.meta{font-size:13.5px;color:var(--mute);overflow-wrap:anywhere}
+.kind{font-weight:600}
+.k-paper{color:var(--paper)}.k-preprint{color:var(--preprint)}.k-software{color:var(--software)}.k-release{color:var(--release)}
+.new{background:var(--new);color:var(--newink);border-radius:4px;padding:1px 6px;font-size:12px;font-weight:600;margin-right:6px}
+.abs{grid-column:1/-1;margin:6px 0 0;font-size:15px;max-width:75ch;overflow-wrap:anywhere}
+details summary{cursor:pointer;font-size:13.5px;color:var(--accent);width:max-content;padding:4px 0}
+.save{background:none;border:1px solid transparent;border-radius:6px;cursor:pointer;font-size:13px;color:var(--mute);padding:4px 8px;align-self:start;min-height:32px}
+.save:hover{border-color:var(--line)}.save[aria-pressed=true]{color:var(--accent);font-weight:600}
+.empty{padding:40px 0;color:var(--mute)}
+footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding:16px 0 32px}
+@media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:16px}.live{margin-left:0}aside{display:contents}aside section{order:3;margin:0}aside section:first-child{order:1}main{order:2}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div><h1>dMRI Live</h1><p>New papers, preprints and software for diffusion MRI and connectomes</p></div>
+  <div class="live"><span id="when" role="status">Loading…</span><button class="btn" id="reload">Refresh</button></div>
+</div></header>
+<div class="wrap layout">
+<aside>
+  <section><h2>Topics</h2><div class="chips" id="topics"></div>
+    <p class="hint"><button class="chip" id="core">Main 9</button> <button class="chip" id="all">All 16</button></p>
+    <p class="hint"><label><input type="checkbox" id="nofly"> Hide fly, worm and zebrafish connectomes</label></p>
+    <p class="hint">Broad topics such as mri bring hundreds of papers a week.</p></section>
+  <section><h2>Sources</h2><ul class="src" id="src"></ul></section>
+  <section><h2>Google Scholar</h2><a class="btn" id="scholar" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">Search Scholar, newest first</a>
+    <p class="hint">Scholar does not let other pages read its results, so this opens it with your topics.</p></section>
+</aside>
+<main>
+  <div class="bar"><input type="search" id="q" placeholder="Search in this list" aria-label="Search in this list">
+    <select id="days" aria-label="Period"><option value="2">Last 2 days</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="list"></div>
+</main>
+</div>
+<div class="wrap"><footer>Read live from Europe PMC (PubMed, bioRxiv, medRxiv and others), arXiv through DataCite, brxiv, and GitHub. Preprints are not peer reviewed. Software is listed as found, not tested. No accounts and no tracking: your topics and saved items stay in this browser.</footer></div>
+<script>
+'use strict';
+// name, words searched in titles and abstracts, words searched on GitHub, on at first visit
+const TOPICS = [
+  ['diffusion-mri', ['diffusion MRI', 'diffusion-weighted MRI', 'diffusion magnetic resonance'], ['diffusion mri', 'diffusion weighted'], 1],
+  ['tractography', ['tractography', 'tractogram'], ['tractography', 'tractogram'], 1],
+  ['dti', ['diffusion tensor imaging', 'diffusion tensor MRI', 'diffusion tensor magnetic'], ['diffusion tensor'], 1],
+  ['dmri', ['dMRI'], ['dmri'], 1],
+  ['white-matter', ['white matter'], ['white matter'], 1],
+  ['tractometry', ['tractometry'], ['tractometry'], 1],
+  ['connectome', ['connectome', 'connectomes'], ['connectome'], 1],
+  ['connectomics', ['connectomics'], ['connectomics'], 1],
+  ['structural-connectivity', ['structural connectivity'], ['structural connectivity'], 1],
+  ['neuroimaging', ['neuroimaging'], ['neuroimaging'], 0],
+  ['brain-imaging', ['brain imaging'], ['brain imaging'], 0],
+  ['mri', ['MRI'], ['brain mri'], 0],
+  ['medical-imaging', ['medical imaging'], ['medical imaging'], 0],
+  ['neuroscience', ['neuroscience'], ['neuroscience'], 0],
+  ['nifti', ['NIfTI'], ['nifti'], 0],
+  ['bids', ['Brain Imaging Data Structure'], ['brain imaging data structure'], 0]];
+// tools whose new versions are listed
+const TOOLS = ['MRtrix3/mrtrix3', 'dipy/dipy', 'frankyeh/DSI-Studio', 'PennLINC/qsiprep', 'PennLINC/qsirecon', 'MIC-DKFZ/TractSeg',
+  'scilus/scilpy', 'tractometry/pyAFQ', 'SlicerDMRI/whitematteranalysis', 'MICA-MNI/micapipe', 'marcotag93/TractEdit', 'tee-ar-ex/trx-python',
+  'daducci/AMICO', 'rordenlab/dcm2niix', 'nipy/nibabel', 'fury-gl/fury', 'Deep-MI/FastSurfer', 'bids-standard/bids-specification', 'mohammadhadiaarabi/dmriplat'];
+const KINDS = [['all', 'All'], ['paper', 'Papers'], ['preprint', 'Preprints'], ['software', 'Software'], ['release', 'New versions'], ['saved', 'Saved']];
+// a repository must say something about brains or imaging; other uses of the same words are left out
+const BRAIN = /brain|neuro|\bmri\b|dmri|fmri|tractogra|tractogram|tractometry|white.matter|nifti|cortex|cortical|imaging|\bbids\b/i;
+const FLY = /drosophila|fly.?wire|fruit.?fl(y|ies)|fly.?brain|\bfly\b|elegans|larva|\bworm\b|zebrafish|hemibrain/i;
+const EVERY = 10 * 60e3, HOUR = 3600e3, DAY = 864e5;
+const $ = s => document.querySelector(s);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('dmrilive.' + k)) ?? d; } catch { return d; } };
+const keep = (k, v) => { try { localStorage.setItem('dmrilive.' + k, JSON.stringify(v)); } catch {} };
+const plain = s => new DOMParser().parseFromString(String(s || ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+const iso = t => new Date(t).toISOString().slice(0, 10);
+const web = u => /^https:\/\//.test(u || '') ? u : '';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+let on = new Set(load('topics', TOPICS.filter(t => t[3]).map(t => t[0])));
+let days = load('days', 7), noFly = load('nofly', true), kind = 'all', words = '', run = 0, busy = false, last = 0;
+let saved = load('saved', {});
+const before = new Set(load('seen', [])), firstVisit = before.size === 0;
+let items = new Map(), status = {}, shown = 60;
+
+async function get(url, ms = 45000, opt = {}) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try {
+    const r = await fetch(url, {signal: c.signal, ...opt});
+    if (!r.ok) { const e = new Error(r.status === 403 || r.status === 429 ? 'limit reached, try later' : 'error ' + r.status); e.code = r.status; throw e; }
+    return await r.json();
+  } catch (e) { throw e.name === 'AbortError' ? new Error('no answer') : e.code ? e : new Error('not reachable'); }
+  finally { clearTimeout(t); }
+}
+const names = a => a.length > 3 ? a.slice(0, 3).join(', ') + ' et al.' : a.join(', ');
+const picked = i => [...new Set(TOPICS.filter(t => on.has(t[0])).flatMap(t => t[i]))];
+
+async function europe(src, k) {
+  const ors = picked(1).map(w => `TITLE_ABS:"${w}"`).join(' OR ');
+  const q = `(${ors}) AND SRC:${src} AND FIRST_IDATE:[${iso(Date.now() - days * DAY)} TO ${iso(Date.now() + DAY)}]`;
+  const d = await get('https://www.ebi.ac.uk/europepmc/webservices/rest/search?' + new URLSearchParams({query: q, format: 'json', resultType: 'core', pageSize: 200, sort: 'FIRST_IDATE_D desc'}));
+  return {total: d.hitCount, list: (d.resultList?.result || []).map(r => ({
+    id: r.doi || r.source + r.id, kind: k, title: plain(r.title).replace(/\.$/, ''), date: r.firstIndexDate,
+    who: names((r.authorString || '').replace(/\.$/, '').split(', ')), where: k === 'paper' ? r.journalInfo?.journal?.title : r.bookOrReportDetails?.publisher,
+    text: plain(r.abstractText), url: r.doi ? 'https://doi.org/' + encodeURI(r.doi) : `https://europepmc.org/article/${r.source}/${r.id}`}))};
+}
+async function arxiv() {
+  const ors = picked(1).map(w => `"${w}"`).join(' OR ');
+  const ask = () => get('https://api.datacite.org/dois?' + new URLSearchParams({'client-id': 'arxiv.content', sort: '-created', 'page[size]': 100, 'disable-facets': 'true',
+    query: `created:[${iso(Date.now() - days * DAY)} TO *] AND (titles.title:(${ors}) OR descriptions.description:(${ors}))`,
+    'fields[dois]': 'doi,titles,creators,created,descriptions'}), 90000);
+  // DataCite sometimes leaves papers out of a first answer: ask twice and join both
+  const got = [], all = new Map(); let why;
+  for (let i = 0; i < 2; i++) try { const x = await ask(); got.push(x.meta.total); x.data.forEach(y => all.set(y.id, y)); } catch (e) { why = e; }
+  if (!got.length) throw why;
+  const d = {meta: {total: Math.max(...got)}, data: [...all.values()]};
+  const has = picked(1).map(x => x.toLowerCase());
+  const list = d.data.map(({attributes: a}) => { const n = a.doi.split('arxiv.')[1]; return {
+    id: a.doi, kind: 'preprint', title: plain(a.titles?.[0]?.title), date: a.created.slice(0, 10), where: 'arXiv',
+    who: names((a.creators || []).map(c => c.givenName ? c.givenName + ' ' + c.familyName : c.name)),
+    text: plain((a.descriptions || []).find(x => x.descriptionType === 'Abstract')?.description), url: 'https://arxiv.org/abs/' + encodeURI(n)}; })
+    .filter(x => has.some(y => (x.title + ' ' + x.text).toLowerCase().includes(y))); // its search also returns near matches
+  return {total: d.meta.total > 100 ? d.meta.total : list.length, list};
+}
+async function brxiv() {
+  const d = await get('https://brxiv.org/api/v1/articles?' + new URLSearchParams({since: iso(Date.now() - days * DAY), limit: 100}));
+  // small and all about the brain: every new preprint is shown
+  return {total: d.total, list: d.results.map(r => ({id: 'brxiv:' + r.id, kind: 'preprint', title: plain(r.title), where: 'brxiv',
+    date: String(r.posted || '').slice(0, 10), who: names((r.authors || []).map(a => a.name)),
+    text: plain(r.abstract), url: 'https://brxiv.org/abs/' + encodeURIComponent(r.id)}))};
+}
+async function github() {
+  const w = picked(2), out = [], since = iso(Date.now() - days * DAY); let total = 0;
+  const groups = []; for (let i = 0; i < w.length; i += 6) groups.push(w.slice(i, i + 6));
+  // no brackets around the words: GitHub then finds nothing when a quoted phrase stands beside one
+  for (const g of groups) for (const [f, sort] of [[`created:>=${since}`, 'updated'], [`pushed:>=${since} stars:>=20 created:<${since}`, 'updated']]) {
+    const d = await get('https://api.github.com/search/repositories?' + new URLSearchParams({per_page: 50, sort,
+      q: `${g.map(x => x.includes(' ') ? `"${x}"` : x).join(' OR ')} in:name,description,topics ${f}`}));
+    const fresh = f.startsWith('created'); if (fresh) total += d.total_count;
+    for (const r of d.items) if (BRAIN.test([r.full_name, r.description, ...(r.topics || [])].join(' '))) out.push({id: 'gh:' + r.full_name, kind: 'software', title: r.full_name, date: (fresh ? r.created_at : r.pushed_at).slice(0, 10),
+      who: fresh ? 'New repository' : 'Updated', where: [r.language, r.license?.spdx_id && r.license.spdx_id !== 'NOASSERTION' ? r.license.spdx_id : 'licence: see page', '★ ' + r.stargazers_count].filter(Boolean).join(' · '),
+      text: plain(r.description) || 'No description.', open: true, url: web(r.html_url)});
+    await wait(400);
+  }
+  return {total: out.length, list: out};
+}
+async function versions() {
+  // GitHub allows 60 of these requests an hour: ask once an hour
+  let c = load('versions', {t: 0, list: []});
+  if (Date.now() - c.t > HOUR) {
+    let bad = 0, why = ''; const list = [];
+    await Promise.all(TOOLS.map(async n => { try {
+      const [r] = await get(`https://api.github.com/repos/${n}/releases?per_page=1`);
+      if (r) list.push({id: `rel:${n}@${r.tag_name}`, kind: 'release', title: `${n.split('/')[1]} ${r.tag_name}`, date: (r.published_at || '').slice(0, 10), who: n, where: r.prerelease ? 'test version' : '',
+        text: plain(r.body).slice(0, 1500), url: web(r.html_url)});
+    } catch (e) { bad++; why = e.message; } }));
+    if (bad > TOOLS.length / 2 && !c.list.length) throw new Error(why);
+    if (bad <= TOOLS.length / 2) { c = {t: Date.now(), list}; keep('versions', c); }
+  }
+  const list = c.list.filter(x => x.date >= iso(Date.now() - days * DAY));
+  return {total: list.length, list};
+}
+const SOURCES = [['Papers (Europe PMC)', () => europe('MED', 'paper')], ['Preprints (Europe PMC)', () => europe('PPR', 'preprint')], ['arXiv', arxiv], ['brxiv', brxiv], ['GitHub projects', github], ['GitHub versions', versions]];
+
+const key = x => x.kind === 'paper' || x.kind === 'preprint' ? x.kind + x.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') : x.id;
+async function refresh(clear) {
+  const me = ++run; busy = true;
+  if (clear) { items = new Map(); shown = 60; }
+  status = Object.fromEntries(SOURCES.map(s => [s[0], {t: 'loading…'}])); draw();
+  if (!on.size) { status = {}; items = new Map(); busy = false; draw(); return; }
+  await Promise.all(SOURCES.map(async ([n, f]) => {
+    try { const r = await f(); if (me !== run) return;
+      for (const x of r.list) { if (!x.title || !x.date) continue; const k = key(x), old = items.get(k); if (!old || old.date > x.date || old.id === x.id) items.set(k, {...x, src: n}); }
+      const more = r.total > r.list.length; status[n] = {t: more ? `newest ${r.list.length} of ${r.total}` : String(r.list.length)};
+    } catch (e) { if (me !== run) return; status[n] = {t: e.message, bad: true}; }
+    draw();
+  }));
+  if (me !== run) return;
+  busy = false; last = Date.now();
+  const ids = [...items.values()].map(x => x.id); keep('seen', [...new Set([...ids, ...load('seen', [])])].slice(0, 4000));
+  draw();
+}
+const isNew = x => !firstVisit && !before.has(x.id);
+function dayName(d) {
+  const t = iso(Date.now()), y = iso(Date.now() - DAY);
+  return d >= t ? 'Today' : d === y ? 'Yesterday' : new Date(d + 'T12:00:00').toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'});
+}
+function row(x) {
+  const a = el('article'), left = el('div'), h = el('h3'), l = el('a', '', x.title); a.dataset.id = x.id;
+  l.href = x.url; l.target = '_blank'; l.rel = 'noopener noreferrer';
+  if (isNew(x)) h.append(el('span', 'new', 'New')); h.append(l);
+  const m = el('div', 'meta'); m.append(el('span', 'kind k-' + x.kind, {paper: 'Paper', preprint: 'Preprint', software: 'Software', release: 'New version'}[x.kind]));
+  m.append([' ', x.where, x.who].filter(Boolean).join(' · ').replace(/^ {1} ·/, ' ·')); left.append(h, m);
+  const s = el('button', 'save', saved[x.id] ? 'Saved' : 'Save'); s.setAttribute('aria-pressed', !!saved[x.id]); s.setAttribute('aria-label', (saved[x.id] ? 'Remove from saved: ' : 'Save: ') + x.title);
+  s.onclick = () => { if (saved[x.id]) delete saved[x.id]; else saved[x.id] = x; keep('saved', saved); draw(); };
+  a.append(left, s);
+  if (x.text) { if (x.open) a.append(el('p', 'abs', x.text)); else { const d = el('details', 'abs'); d.append(el('summary', '', x.kind === 'release' ? 'What changed' : 'Abstract'), el('div', '', x.text)); a.append(d); } }
+  return a;
+}
+function draw() {
+  $('#topics').replaceChildren(...TOPICS.map(([n]) => { const b = el('button', 'chip', n); b.setAttribute('aria-pressed', on.has(n)); b.onclick = () => { on.has(n) ? on.delete(n) : on.add(n); changed(); }; return b; }));
+  // Scholar accepts 256 characters at most
+  let g = ''; for (const x of picked(1)) { const y = (g ? ' OR ' : '') + `"${x}"`; if ((g + y).length < 250) g += y; }
+  $('#scholar').href = 'https://scholar.google.com/scholar?' + new URLSearchParams({q: [words.trim(), g].filter(Boolean).join(' ').slice(0, 256), scisbd: 1});
+  $('#src').replaceChildren(...SOURCES.map(([n]) => { const li = el('li'), s = status[n] || {t: '–'}; li.append(el('span', '', n), el('span', s.bad ? 'bad' : '', s.t)); return li; }));
+  const w = words.toLowerCase().split(/\s+/).filter(Boolean), hit = x => { const t = [x.title, x.text, x.who, x.where].join(' ').toLowerCase(); return w.every(y => t.includes(y)); };
+  const live = [...items.values()].filter(x => hit(x) && !(noFly && FLY.test(x.kind === 'software' ? x.title + ' ' + x.text : x.title))), mine = Object.values(saved).filter(hit);
+  const n = k => k === 'all' ? live.length : k === 'saved' ? mine.length : live.filter(x => x.kind === k).length;
+  $('#tabs').replaceChildren(...KINDS.map(([k, t]) => { const b = el('button', 'tab', t + ' '); b.append(el('small', '', n(k))); b.setAttribute('aria-pressed', k === kind); b.onclick = () => { kind = k; shown = 60; draw(); }; return b; }));
+  const list = (kind === 'saved' ? mine : live.filter(x => kind === 'all' || x.kind === kind)).sort((a, b) => b.date.localeCompare(a.date) || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title));
+  const open = new Set([...document.querySelectorAll('article details[open]')].map(d => d.parentNode.dataset.id));
+  const box = $('#list'), out = []; let day = '';
+  for (const x of list.slice(0, shown)) { const d = dayName(x.date); if (d !== day) out.push(el('h2', 'day', day = d)); const r = row(x); if (open.has(x.id)) { const t = r.querySelector('details'); if (t) t.open = true; } out.push(r); }
+  if (list.length > shown) { const b = el('button', 'btn', `Show more (${list.length - shown} left)`); b.style.marginTop = '16px'; b.onclick = () => { shown += 60; draw(); }; out.push(b); }
+  if (!list.length) out.push(el('p', 'empty', kind === 'saved' ? 'Nothing saved yet. Press Save beside an item to keep it here.' : !on.size ? 'Choose at least one topic.' : busy ? 'Reading the sources…' : 'Nothing found. Try a longer period or more topics.'));
+  box.replaceChildren(...out);
+  const c = live.filter(isNew).length;
+  $('#when').textContent = busy ? 'Reading the sources…' : last ? `Updated ${new Date(last).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}` + (c ? ` · ${c} new since your last visit` : '') : '';
+  document.title = (c ? `(${c}) ` : '') + 'dMRI Live';
+}
+let timer; function changed() { keep('topics', [...on]); draw(); clearTimeout(timer); timer = setTimeout(() => refresh(true), 700); }
+$('#core').onclick = () => { on = new Set(TOPICS.filter(t => t[3]).map(t => t[0])); changed(); };
+$('#all').onclick = () => { on = new Set(TOPICS.map(t => t[0])); changed(); };
+$('#days').value = days; $('#days').onchange = e => { days = +e.target.value; keep('days', days); refresh(true); };
+$('#nofly').checked = noFly; $('#nofly').onchange = e => { noFly = e.target.checked; keep('nofly', noFly); draw(); };
+$('#q').oninput = e => { words = e.target.value; shown = 60; draw(); };
+$('#reload').onclick = () => { if (!busy) refresh(); };
+setInterval(() => { if (!busy && Date.now() - last > EVERY && !document.hidden) refresh(); }, 30e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !busy && Date.now() - last > EVERY) refresh(); });
+refresh();
+</script>
+</body>
+</html>
