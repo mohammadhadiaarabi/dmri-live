@@ -12,12 +12,17 @@ your own browser.
 
 | In the page | Read from | What |
 |---|---|---|
-| Papers (Europe PMC) | [Europe PMC](https://europepmc.org/) REST API, source MED | journal papers (PubMed and others) |
-| Preprints (Europe PMC) | Europe PMC, source PPR | preprints, for example bioRxiv and medRxiv |
+| PubMed papers | [Europe PMC](https://europepmc.org/) REST API, source MED | journal papers (PubMed and others) |
+| bioRxiv | [api.biorxiv.org](https://api.biorxiv.org/) for the last 7 days (neuroscience, bioinformatics, bioengineering); older ones through Europe PMC | new bioRxiv preprints (first versions) on the chosen topics |
+| medRxiv | api.biorxiv.org for the last 7 days; older ones through Europe PMC | new medRxiv preprints (first versions) on the chosen topics |
 | arXiv | [DataCite](https://datacite.org/) REST API, client `arxiv.content` | arXiv preprints |
 | brxiv | [brxiv](https://brxiv.org/) API | every new preprint there |
+| Other preprints | Europe PMC, source PPR, without bioRxiv and medRxiv | preprints from other servers |
 | GitHub projects | GitHub search API | new or recently updated repositories about the chosen topics |
-| GitHub versions | GitHub releases API | the newest release of a fixed list of diffusion MRI tools |
+| GitHub versions | GitHub API, `releases/latest` of each tool | the current release of a fixed list of diffusion MRI tools (test builds are not listed) |
+
+bioRxiv and medRxiv are read directly because Europe PMC can be more than a week behind them. Their API cannot search by
+word, so the page reads all new preprints of the last 7 days and keeps those on your topics.
 
 Preprints are not peer reviewed. Software is listed as found, not tested. Without a GitHub account, GitHub allows about
 60 requests an hour from one computer, so the versions are read at most once an hour.

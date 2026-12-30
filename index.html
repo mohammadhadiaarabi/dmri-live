@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>dMRI Live</title>
 <meta name="description" content="New papers, preprints and software for diffusion MRI, tractography and connectomes, read live from open sources.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M4 24C10 6 22 6 28 24' stroke='%231f5fbf'/%3E%3Cpath d='M4 16h24' stroke='%23b8342c'/%3E%3Cpath d='M16 4v24' stroke='%231c7a4a'/%3E%3C/svg%3E">
 <meta name="referrer" content="no-referrer">
 <style>
 :root{--bg:#f6f7f8;--panel:#fff;--ink:#17202a;--mute:#5b6773;--line:#dde2e6;--accent:#1f5fbf;--on:#fff;
@@ -36,6 +37,8 @@ aside section{margin-bottom:24px}
 .src li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
 .src span:last-child{color:var(--mute);text-align:right}
 .src .bad{color:var(--software)}
+.src button{background:none;border:0;padding:2px 0;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.src button:hover{text-decoration-color:currentColor}.src button[aria-pressed=true]{color:var(--accent);font-weight:600}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .bar input[type=search]{flex:1 1 220px;min-width:0;padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .bar select{padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
@@ -71,7 +74,7 @@ footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding
     <p class="hint"><button class="chip" id="core">Main 9</button> <button class="chip" id="all">All 16</button></p>
     <p class="hint"><label><input type="checkbox" id="nofly"> Hide fly, worm and zebrafish connectomes</label></p>
     <p class="hint">Broad topics such as mri bring hundreds of papers a week.</p></section>
-  <section><h2>Sources</h2><ul class="src" id="src"></ul></section>
+  <section><h2>Sources</h2><ul class="src" id="src"></ul><p class="hint">Press a source to see only its items.</p></section>
   <section><h2>Google Scholar</h2><a class="btn" id="scholar" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">Search Scholar, newest first</a>
     <p class="hint">Scholar does not let other pages read its results, so this opens it with your topics.</p></section>
 </aside>
@@ -82,7 +85,7 @@ footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding
   <div id="list"></div>
 </main>
 </div>
-<div class="wrap"><footer>Read live from Europe PMC (PubMed, bioRxiv, medRxiv and others), arXiv through DataCite, brxiv, and GitHub. Preprints are not peer reviewed. Software is listed as found, not tested. No accounts and no tracking: your topics and saved items stay in this browser.</footer></div>
+<div class="wrap"><footer>Read live from PubMed and other preprint servers through Europe PMC, bioRxiv, medRxiv, arXiv through DataCite, brxiv, and GitHub. Preprints are not peer reviewed. Software is listed as found, not tested. No accounts and no tracking: your topics and saved items stay in this browser.</footer></div>
 <script>
 'use strict';
 // name, words searched in titles and abstracts, words searched on GitHub, on at first visit
@@ -104,7 +107,7 @@ const TOPICS = [
   ['nifti', ['NIfTI'], ['nifti'], 0],
   ['bids', ['Brain Imaging Data Structure'], ['brain imaging data structure'], 0]];
 // tools whose new versions are listed
-const TOOLS = ['MRtrix3/mrtrix3', 'dipy/dipy', 'frankyeh/DSI-Studio', 'PennLINC/qsiprep', 'PennLINC/qsirecon', 'MIC-DKFZ/TractSeg',
+const TOOLS = ['MRtrix3/mrtrix3', 'dipy/dipy', 'frankyeh/DSI-Studio', 'PennLINC/qsiprep', 'PennLINC/qsirecon',
   'scilus/scilpy', 'tractometry/pyAFQ', 'SlicerDMRI/whitematteranalysis', 'MICA-MNI/micapipe', 'marcotag93/TractEdit', 'tee-ar-ex/trx-python',
   'daducci/AMICO', 'rordenlab/dcm2niix', 'nipy/nibabel', 'fury-gl/fury', 'Deep-MI/FastSurfer', 'bids-standard/bids-specification', 'mohammadhadiaarabi/dmriplat'];
 const KINDS = [['all', 'All'], ['paper', 'Papers'], ['preprint', 'Preprints'], ['software', 'Software'], ['release', 'New versions'], ['saved', 'Saved']];
@@ -122,7 +125,7 @@ const web = u => /^https:\/\//.test(u || '') ? u : '';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 let on = new Set(load('topics', TOPICS.filter(t => t[3]).map(t => t[0])));
-let days = load('days', 7), noFly = load('nofly', true), kind = 'all', words = '', run = 0, busy = false, last = 0;
+let days = load('days', 7), noFly = load('nofly', true), kind = 'all', only = '', words = '', run = 0, busy = false, last = 0;
 let saved = load('saved', {});
 const before = new Set(load('seen', [])), firstVisit = before.size === 0;
 let items = new Map(), status = {}, shown = 60;
@@ -139,14 +142,40 @@ async function get(url, ms = 45000, opt = {}) {
 const names = a => a.length > 3 ? a.slice(0, 3).join(', ') + ' et al.' : a.join(', ');
 const picked = i => [...new Set(TOPICS.filter(t => on.has(t[0])).flatMap(t => t[i]))];
 
-async function europe(src, k) {
+const about = () => { const re = new RegExp('(?<![a-z])(' + picked(1).map(w => w.toLowerCase()).join('|') + ')s?(?![a-z])'); return x => re.test((x.title + ' ' + x.text).toLowerCase()); };
+async function europe(src, k, extra = '') {
   const ors = picked(1).map(w => `TITLE_ABS:"${w}"`).join(' OR ');
-  const q = `(${ors}) AND SRC:${src} AND FIRST_IDATE:[${iso(Date.now() - days * DAY)} TO ${iso(Date.now() + DAY)}]`;
+  const q = `(${ors}) AND SRC:${src}${extra} AND FIRST_IDATE:[${iso(Date.now() - days * DAY)} TO ${iso(Date.now() + DAY)}]`;
   const d = await get('https://www.ebi.ac.uk/europepmc/webservices/rest/search?' + new URLSearchParams({query: q, format: 'json', resultType: 'core', pageSize: 200, sort: 'FIRST_IDATE_D desc'}));
   return {total: d.hitCount, list: (d.resultList?.result || []).map(r => ({
-    id: r.doi || r.source + r.id, kind: k, title: plain(r.title).replace(/\.$/, ''), date: r.firstIndexDate,
+    id: r.doi || r.source + r.id, kind: k, title: plain(r.title).replace(/\.$/, ''), date: r.firstIndexDate, posted: r.firstPublicationDate,
     who: names((r.authorString || '').replace(/\.$/, '').split(', ')), where: k === 'paper' ? r.journalInfo?.journal?.title : r.bookOrReportDetails?.publisher,
     text: plain(r.abstractText), url: r.doi ? 'https://doi.org/' + encodeURI(r.doi) : `https://europepmc.org/article/${r.source}/${r.id}`}))};
+}
+// bioRxiv and medRxiv directly: Europe PMC can be more than a week behind them.
+// They cannot be searched by word, so the last 7 days are read and filtered here; older ones come from Europe PMC.
+const pages = new Map();
+async function recent(server, cat) {
+  const from = iso(Date.now() - Math.min(days, 7) * DAY), to = iso(Date.now()), k = server + cat + from + to, old = pages.get(k);
+  if (old && Date.now() - old.t < HOUR / 2) return old.list;
+  const ask = n => get(`https://api.biorxiv.org/details/${server}/${from}/${to}/${n}/json` + (cat ? '?category=' + cat : ''));
+  const first = await ask(0), list = [...(first.collection || [])], todo = [];
+  for (let n = 30; n < +(first.messages?.[0]?.total || 0); n += 30) todo.push(n);
+  await Promise.all([0, 1, 2].map(async () => { while (todo.length) { const n = todo.shift(); let d; try { d = await ask(n); } catch { d = await ask(n); } list.push(...(d.collection || [])); } }));
+  pages.set(k, {t: Date.now(), list}); return list;
+}
+async function rxiv(server, name, cats) {
+  const all = new Map(), ok = about(); let why, good = 0;
+  if (days > 7) try { (await europe('PPR', 'preprint', ` AND PUBLISHER:"${name}"`)).list.forEach(x => all.set(x.id, {...x, date: x.posted || x.date})); good++; } catch (e) { why = e; }
+  for (const c of cats) try {
+    for (const r of await recent(server, c)) {
+      if (String(r.version) !== '1') continue; // a later version is not a new preprint
+      const a = String(r.authors || '').split(';').map(x => x.trim()).filter(Boolean);
+      const x = {id: r.doi, kind: 'preprint', title: plain(r.title), date: r.date, who: names(a), where: name, text: plain(r.abstract), url: 'https://doi.org/' + encodeURI(r.doi)};
+      if (ok(x)) all.set(x.id, x);
+    } good++; } catch (e) { why = e; }
+  if (!good) throw why;
+  return {total: all.size, list: [...all.values()], note: why ? 'part missing' : ''};
 }
 async function arxiv() {
   const ors = picked(1).map(w => `"${w}"`).join(' OR ');
@@ -158,18 +187,18 @@ async function arxiv() {
   for (let i = 0; i < 2; i++) try { const x = await ask(); got.push(x.meta.total); x.data.forEach(y => all.set(y.id, y)); } catch (e) { why = e; }
   if (!got.length) throw why;
   const d = {meta: {total: Math.max(...got)}, data: [...all.values()]};
-  const has = picked(1).map(x => x.toLowerCase());
   const list = d.data.map(({attributes: a}) => { const n = a.doi.split('arxiv.')[1]; return {
     id: a.doi, kind: 'preprint', title: plain(a.titles?.[0]?.title), date: a.created.slice(0, 10), where: 'arXiv',
     who: names((a.creators || []).map(c => c.givenName ? c.givenName + ' ' + c.familyName : c.name)),
     text: plain((a.descriptions || []).find(x => x.descriptionType === 'Abstract')?.description), url: 'https://arxiv.org/abs/' + encodeURI(n)}; })
-    .filter(x => has.some(y => (x.title + ' ' + x.text).toLowerCase().includes(y))); // its search also returns near matches
+    .filter(about()); // its search also returns near matches
   return {total: d.meta.total > 100 ? d.meta.total : list.length, list};
 }
 async function brxiv() {
   const d = await get('https://brxiv.org/api/v1/articles?' + new URLSearchParams({since: iso(Date.now() - days * DAY), limit: 100}));
+  let note = ''; if (!d.results.length) { const [n] = (await get('https://brxiv.org/api/v1/articles?limit=1')).results; if (n) note = 'latest ' + new Date(n.posted).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}); }
   // small and all about the brain: every new preprint is shown
-  return {total: d.total, list: d.results.map(r => ({id: 'brxiv:' + r.id, kind: 'preprint', title: plain(r.title), where: 'brxiv',
+  return {note, total: d.total, list: d.results.map(r => ({id: 'brxiv:' + r.id, kind: 'preprint', title: plain(r.title), where: 'brxiv',
     date: String(r.posted || '').slice(0, 10), who: names((r.authors || []).map(a => a.name)),
     text: plain(r.abstract), url: 'https://brxiv.org/abs/' + encodeURIComponent(r.id)}))};
 }
@@ -190,21 +219,22 @@ async function github() {
 }
 async function versions() {
   // GitHub allows 60 of these requests an hour: ask once an hour
-  let c = load('versions', {t: 0, list: []});
+  let c = load('latest', {t: 0, list: []});
   if (Date.now() - c.t > HOUR) {
     let bad = 0, why = ''; const list = [];
     await Promise.all(TOOLS.map(async n => { try {
-      const [r] = await get(`https://api.github.com/repos/${n}/releases?per_page=1`);
-      if (r) list.push({id: `rel:${n}@${r.tag_name}`, kind: 'release', title: `${n.split('/')[1]} ${r.tag_name}`, date: (r.published_at || '').slice(0, 10), who: n, where: r.prerelease ? 'test version' : '',
+      const r = await get(`https://api.github.com/repos/${n}/releases/latest`);
+      list.push({id: `rel:${n}@${r.tag_name}`, kind: 'release', title: `${n.split('/')[1]} ${r.tag_name}`, date: (r.published_at || '').slice(0, 10), who: n, where: '',
         text: plain(r.body).slice(0, 1500), url: web(r.html_url)});
-    } catch (e) { bad++; why = e.message; } }));
+    } catch (e) { if (e.code !== 404) { bad++; why = e.message; } } }));
     if (bad > TOOLS.length / 2 && !c.list.length) throw new Error(why);
-    if (bad <= TOOLS.length / 2) { c = {t: Date.now(), list}; keep('versions', c); }
+    if (bad <= TOOLS.length / 2) { c = {t: Date.now(), list}; keep('latest', c); }
   }
   const list = c.list.filter(x => x.date >= iso(Date.now() - days * DAY));
   return {total: list.length, list};
 }
-const SOURCES = [['Papers (Europe PMC)', () => europe('MED', 'paper')], ['Preprints (Europe PMC)', () => europe('PPR', 'preprint')], ['arXiv', arxiv], ['brxiv', brxiv], ['GitHub projects', github], ['GitHub versions', versions]];
+const SOURCES = [['PubMed papers', () => europe('MED', 'paper')], ['bioRxiv', () => rxiv('biorxiv', 'bioRxiv', ['neuroscience', 'bioinformatics', 'bioengineering'])],
+  ['medRxiv', () => rxiv('medrxiv', 'medRxiv', [''])], ['arXiv', arxiv], ['brxiv', brxiv], ['Other preprints', () => europe('PPR', 'preprint', ' NOT PUBLISHER:"bioRxiv" NOT PUBLISHER:"medRxiv"')], ['GitHub projects', github], ['GitHub versions', versions]];
 
 const key = x => x.kind === 'paper' || x.kind === 'preprint' ? x.kind + x.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') : x.id;
 async function refresh(clear) {
@@ -215,7 +245,7 @@ async function refresh(clear) {
   await Promise.all(SOURCES.map(async ([n, f]) => {
     try { const r = await f(); if (me !== run) return;
       for (const x of r.list) { if (!x.title || !x.date) continue; const k = key(x), old = items.get(k); if (!old || old.date > x.date || old.id === x.id) items.set(k, {...x, src: n}); }
-      const more = r.total > r.list.length; status[n] = {t: more ? `newest ${r.list.length} of ${r.total}` : String(r.list.length)};
+      const more = r.total > r.list.length; status[n] = {t: more ? `newest ${r.list.length} of ${r.total}` : r.list.length + (r.note ? ` (${r.note})` : '')};
     } catch (e) { if (me !== run) return; status[n] = {t: e.message, bad: true}; }
     draw();
   }));
@@ -246,9 +276,9 @@ function draw() {
   // Scholar accepts 256 characters at most
   let g = ''; for (const x of picked(1)) { const y = (g ? ' OR ' : '') + `"${x}"`; if ((g + y).length < 250) g += y; }
   $('#scholar').href = 'https://scholar.google.com/scholar?' + new URLSearchParams({q: [words.trim(), g].filter(Boolean).join(' ').slice(0, 256), scisbd: 1});
-  $('#src').replaceChildren(...SOURCES.map(([n]) => { const li = el('li'), s = status[n] || {t: '–'}; li.append(el('span', '', n), el('span', s.bad ? 'bad' : '', s.t)); return li; }));
+  $('#src').replaceChildren(...SOURCES.map(([n]) => { const li = el('li'), s = status[n] || {t: '–'}; const b = el('button', '', n); b.setAttribute('aria-pressed', only === n); b.onclick = () => { only = only === n ? '' : n; kind = 'all'; shown = 60; draw(); }; li.append(b, el('span', s.bad ? 'bad' : '', s.t)); return li; }));
   const w = words.toLowerCase().split(/\s+/).filter(Boolean), hit = x => { const t = [x.title, x.text, x.who, x.where].join(' ').toLowerCase(); return w.every(y => t.includes(y)); };
-  const live = [...items.values()].filter(x => hit(x) && !(noFly && FLY.test(x.kind === 'software' ? x.title + ' ' + x.text : x.title))), mine = Object.values(saved).filter(hit);
+  const live = [...items.values()].filter(x => hit(x) && (!only || x.src === only) && !(noFly && FLY.test(x.kind === 'software' ? x.title + ' ' + x.text : x.title))), mine = Object.values(saved).filter(hit);
   const n = k => k === 'all' ? live.length : k === 'saved' ? mine.length : live.filter(x => x.kind === k).length;
   $('#tabs').replaceChildren(...KINDS.map(([k, t]) => { const b = el('button', 'tab', t + ' '); b.append(el('small', '', n(k))); b.setAttribute('aria-pressed', k === kind); b.onclick = () => { kind = k; shown = 60; draw(); }; return b; }));
   const list = (kind === 'saved' ? mine : live.filter(x => kind === 'all' || x.kind === kind)).sort((a, b) => b.date.localeCompare(a.date) || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title));
