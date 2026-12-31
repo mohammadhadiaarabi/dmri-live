@@ -60,7 +60,7 @@ details summary{cursor:pointer;font-size:13.5px;color:var(--accent);width:max-co
 .save:hover{border-color:var(--line)}.save[aria-pressed=true]{color:var(--accent);font-weight:600}
 .empty{padding:40px 0;color:var(--mute)}
 footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding:16px 0 32px}
-@media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:16px}.live{margin-left:0}aside{display:contents}aside section{order:3;margin:0}aside section:first-child{order:1}main{order:2}}
+@media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:16px}.live{margin-left:0}aside{display:contents}aside section{order:3;margin:0}aside section:first-child,#jbox{order:1}#jbox{margin-bottom:8px}main{order:2}}
 </style>
 </head>
 <body>
@@ -74,6 +74,9 @@ footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding
     <p class="hint"><button class="chip" id="core">Main 9</button> <button class="chip" id="all">All 16</button></p>
     <p class="hint"><label><input type="checkbox" id="nofly"> Hide fly, worm and zebrafish connectomes</label></p>
     <p class="hint">Broad topics such as mri bring hundreds of papers a week.</p></section>
+  <section id="jbox"><h2>Journals</h2><div class="chips" id="journals"></div>
+    <p class="hint">Press a journal to see all its new papers.</p>
+    <p class="hint"><label><input type="checkbox" id="jtopic"> In journals, show only my topics</label></p></section>
   <section><h2>Sources</h2><ul class="src" id="src"></ul><p class="hint">Press a source to see only its items.</p></section>
   <section><h2>Google Scholar</h2><a class="btn" id="scholar" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">Search Scholar, newest first</a>
     <p class="hint">Scholar does not let other pages read its results, so this opens it with your topics.</p></section>
@@ -85,7 +88,7 @@ footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding
   <div id="list"></div>
 </main>
 </div>
-<div class="wrap"><footer>Read live from PubMed and other preprint servers through Europe PMC, bioRxiv, medRxiv, arXiv through DataCite, brxiv, and GitHub. Preprints are not peer reviewed. Software is listed as found, not tested. No accounts and no tracking: your topics and saved items stay in this browser.</footer></div>
+<div class="wrap"><footer>Read live from Crossref (journals), PubMed and other preprint servers through Europe PMC, bioRxiv, medRxiv, arXiv through DataCite, brxiv, and GitHub. Preprints are not peer reviewed. Software is listed as found, not tested. No accounts and no tracking: your topics and saved items stay in this browser.</footer></div>
 <script>
 'use strict';
 // name, words searched in titles and abstracts, words searched on GitHub, on at first visit
@@ -110,6 +113,8 @@ const TOPICS = [
 const TOOLS = ['MRtrix3/mrtrix3', 'dipy/dipy', 'frankyeh/DSI-Studio', 'PennLINC/qsiprep', 'PennLINC/qsirecon',
   'scilus/scilpy', 'tractometry/pyAFQ', 'SlicerDMRI/whitematteranalysis', 'MICA-MNI/micapipe', 'marcotag93/TractEdit', 'tee-ar-ex/trx-python',
   'daducci/AMICO', 'rordenlab/dcm2niix', 'nipy/nibabel', 'fury-gl/fury', 'Deep-MI/FastSurfer', 'bids-standard/bids-specification', 'mohammadhadiaarabi/dmriplat'];
+// journals whose new papers are listed completely
+const JOURNALS = [['Imaging Neuroscience', ['2837-6056']], ['NeuroImage', ['1053-8119', '1095-9572']], ['NeuroImage: Clinical', ['2213-1582']], ['Human Brain Mapping', ['1065-9471', '1097-0193']]];
 const KINDS = [['all', 'All'], ['paper', 'Papers'], ['preprint', 'Preprints'], ['software', 'Software'], ['release', 'New versions'], ['saved', 'Saved']];
 // a repository must say something about brains or imaging; other uses of the same words are left out
 const BRAIN = /brain|neuro|\bmri\b|dmri|fmri|tractogra|tractogram|tractometry|white.matter|nifti|cortex|cortical|imaging|\bbids\b/i;
@@ -125,7 +130,7 @@ const web = u => /^https:\/\//.test(u || '') ? u : '';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 let on = new Set(load('topics', TOPICS.filter(t => t[3]).map(t => t[0])));
-let days = load('days', 7), noFly = load('nofly', true), kind = 'all', only = '', words = '', run = 0, busy = false, last = 0;
+let days = load('days', 7), noFly = load('nofly', true), kind = 'all', only = '', jour = '', jtopic = load('jtopic', false), words = '', run = 0, busy = false, last = 0;
 let saved = load('saved', {});
 const before = new Set(load('seen', [])), firstVisit = before.size === 0;
 let items = new Map(), status = {}, shown = 60;
@@ -148,9 +153,28 @@ async function europe(src, k, extra = '') {
   const q = `(${ors}) AND SRC:${src}${extra} AND FIRST_IDATE:[${iso(Date.now() - days * DAY)} TO ${iso(Date.now() + DAY)}]`;
   const d = await get('https://www.ebi.ac.uk/europepmc/webservices/rest/search?' + new URLSearchParams({query: q, format: 'json', resultType: 'core', pageSize: 200, sort: 'FIRST_IDATE_D desc'}));
   return {total: d.hitCount, list: (d.resultList?.result || []).map(r => ({
-    id: r.doi || r.source + r.id, kind: k, title: plain(r.title).replace(/\.$/, ''), date: r.firstIndexDate, posted: r.firstPublicationDate,
+    id: (r.doi || r.source + r.id).toLowerCase(), kind: k, title: plain(r.title).replace(/\.$/, ''), date: r.firstIndexDate, posted: r.firstPublicationDate,
     who: names((r.authorString || '').replace(/\.$/, '').split(', ')), where: k === 'paper' ? r.journalInfo?.journal?.title : r.bookOrReportDetails?.publisher,
     text: plain(r.abstractText), url: r.doi ? 'https://doi.org/' + encodeURI(r.doi) : `https://europepmc.org/article/${r.source}/${r.id}`}))};
+}
+// Crossref has a paper as soon as its DOI exists; Europe PMC adds abstracts that the publisher does not give to Crossref
+async function journals() {
+  const issn = JOURNALS.flatMap(j => j[1]), from = iso(Date.now() - days * DAY), ok = on.size ? about() : () => false, abs = new Map(); let note = '', pmc = null;
+  const ask = () => get('https://api.crossref.org/works?' + new URLSearchParams({filter: issn.map(i => 'issn:' + i).join(',') + ',from-created-date:' + from, sort: 'created', order: 'desc', rows: 400, select: 'DOI,ISSN,title,created,abstract,author'}));
+  // Crossref sometimes refuses a request: wait and ask once more
+  const [d] = await Promise.all([ask().catch(() => wait(4000).then(ask)).catch(e => e),
+    get('https://www.ebi.ac.uk/europepmc/webservices/rest/search?' + new URLSearchParams({query: `(${issn.map(i => `ISSN:"${i}"`).join(' OR ')}) AND FIRST_IDATE:[${from} TO ${iso(Date.now() + DAY)}]`, format: 'json', resultType: 'core', pageSize: 400}))
+      .then(e => { pmc = (e.resultList?.result || []).filter(x => x.doi); pmc.forEach(x => abs.set(x.doi.toLowerCase(), x.abstractText)); }, () => { note = 'some abstracts missing'; })]);
+  let found = d.message?.items, total = d.message?.['total-results'];
+  if (!found) { if (!pmc) throw d; note = 'from Europe PMC'; // it also lists older papers on the day they reach PubMed Central: leave these out
+    found = pmc.filter(x => x.firstPublicationDate >= iso(Date.now() - (days + 3) * DAY)).map(x => ({DOI: x.doi, title: [x.title], abstract: x.abstractText, created: {'date-time': x.firstPublicationDate},
+      ISSN: [x.journalInfo?.journal?.issn, x.journalInfo?.journal?.essn], author: (x.authorList?.author || []).map(a => ({name: a.fullName || a.collectiveName}))})); total = found.length; }
+  const list = found.map(x => {
+    const doi = x.DOI.toLowerCase(), name = JOURNALS.find(j => j[1].some(i => (x.ISSN || []).includes(i)))?.[0], one = {id: doi, kind: 'paper', journal: name, where: name, title: plain(x.title?.[0]).replace(/\.$/, ''), date: x.created['date-time'].slice(0, 10),
+      who: names((x.author || []).map(a => a.name || [a.given, a.family].filter(Boolean).join(' '))), text: (plain(x.abstract) || plain(abs.get(doi))).replace(/^abstract[\s:.]*/i, ''), url: 'https://doi.org/' + encodeURI(x.DOI)};
+    one.off = !ok(one); return one;
+  }).filter(x => x.journal && x.title && !/^(editorial board|issue information|cover image|front cover|back cover|inside (front|back))/i.test(x.title));
+  return {total: total > 400 ? total : list.length, list, note};
 }
 // bioRxiv and medRxiv directly: Europe PMC can be more than a week behind them.
 // They cannot be searched by word, so the last 7 days are read and filtered here; older ones come from Europe PMC.
@@ -233,18 +257,26 @@ async function versions() {
   const list = c.list.filter(x => x.date >= iso(Date.now() - days * DAY));
   return {total: list.length, list};
 }
-const SOURCES = [['PubMed papers', () => europe('MED', 'paper')], ['bioRxiv', () => rxiv('biorxiv', 'bioRxiv', ['neuroscience', 'bioinformatics', 'bioengineering'])],
+const SOURCES = [['Journals', journals], ['PubMed papers', () => europe('MED', 'paper')], ['bioRxiv', () => rxiv('biorxiv', 'bioRxiv', ['neuroscience', 'bioinformatics', 'bioengineering'])],
   ['medRxiv', () => rxiv('medrxiv', 'medRxiv', [''])], ['arXiv', arxiv], ['brxiv', brxiv], ['Other preprints', () => europe('PPR', 'preprint', ' NOT PUBLISHER:"bioRxiv" NOT PUBLISHER:"medRxiv"')], ['GitHub projects', github], ['GitHub versions', versions]];
 
 const key = x => x.kind === 'paper' || x.kind === 'preprint' ? x.kind + x.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') : x.id;
+// the same paper from two sources: first date, longest abstract, and it belongs to both sources
+function join(old, x, n) {
+  const from = [...new Set([...(old?.src || []), n])];
+  if (!old || !['paper', 'preprint'].includes(x.kind)) return {...x, src: from};
+  const j = old.journal ? old : x.journal ? x : null;
+  return {...old, ...x, ...(j && {journal: j.journal, where: j.where, url: j.url, title: j.title, who: j.who}), id: old.id, date: old.date < x.date ? old.date : x.date,
+    text: (old.text || '').length > (x.text || '').length ? old.text : x.text, off: from.length === 1 ? !!x.off : !!old.off && !!x.off, src: from};
+}
 async function refresh(clear) {
   const me = ++run; busy = true;
   if (clear) { items = new Map(); shown = 60; }
   status = Object.fromEntries(SOURCES.map(s => [s[0], {t: 'loading…'}])); draw();
-  if (!on.size) { status = {}; items = new Map(); busy = false; draw(); return; }
-  await Promise.all(SOURCES.map(async ([n, f]) => {
+  if (!on.size) { items = new Map(); status = {}; }
+  await Promise.all(SOURCES.filter(s => on.size || s[0] === 'Journals').map(async ([n, f]) => {
     try { const r = await f(); if (me !== run) return;
-      for (const x of r.list) { if (!x.title || !x.date) continue; const k = key(x), old = items.get(k); if (!old || old.date > x.date || old.id === x.id) items.set(k, {...x, src: n}); }
+      for (const x of r.list) { if (!x.title || !x.date) continue; const k = key(x); items.set(k, join(items.get(k), x, n)); }
       const more = r.total > r.list.length; status[n] = {t: more ? `newest ${r.list.length} of ${r.total}` : r.list.length + (r.note ? ` (${r.note})` : '')};
     } catch (e) { if (me !== run) return; status[n] = {t: e.message, bad: true}; }
     draw();
@@ -276,9 +308,11 @@ function draw() {
   // Scholar accepts 256 characters at most
   let g = ''; for (const x of picked(1)) { const y = (g ? ' OR ' : '') + `"${x}"`; if ((g + y).length < 250) g += y; }
   $('#scholar').href = 'https://scholar.google.com/scholar?' + new URLSearchParams({q: [words.trim(), g].filter(Boolean).join(' ').slice(0, 256), scisbd: 1});
-  $('#src').replaceChildren(...SOURCES.map(([n]) => { const li = el('li'), s = status[n] || {t: '–'}; const b = el('button', '', n); b.setAttribute('aria-pressed', only === n); b.onclick = () => { only = only === n ? '' : n; kind = 'all'; shown = 60; draw(); }; li.append(b, el('span', s.bad ? 'bad' : '', s.t)); return li; }));
+  $('#src').replaceChildren(...SOURCES.map(([n]) => { const li = el('li'), s = status[n] || {t: '–'}; const b = el('button', '', n); b.setAttribute('aria-pressed', only === n); b.onclick = () => { only = only === n ? '' : n; jour = ''; kind = 'all'; shown = 60; draw(); }; li.append(b, el('span', s.bad ? 'bad' : '', s.t)); return li; }));
+  const J = [...items.values()].filter(x => x.journal && !(jtopic && x.off));
+  $('#journals').replaceChildren(...[['all', 'All ' + JOURNALS.length], ...JOURNALS.map(j => [j[0], j[0]])].map(([k, t]) => { const b = el('button', 'chip', `${t} (${J.filter(x => k === 'all' || x.journal === k).length})`); b.setAttribute('aria-pressed', jour === k); b.onclick = () => { jour = jour === k ? '' : k; only = ''; kind = 'all'; shown = 60; draw(); }; return b; }));
   const w = words.toLowerCase().split(/\s+/).filter(Boolean), hit = x => { const t = [x.title, x.text, x.who, x.where].join(' ').toLowerCase(); return w.every(y => t.includes(y)); };
-  const live = [...items.values()].filter(x => hit(x) && (!only || x.src === only) && !(noFly && FLY.test(x.kind === 'software' ? x.title + ' ' + x.text : x.title))), mine = Object.values(saved).filter(hit);
+  const live = [...items.values()].filter(x => hit(x) && (!only || x.src.includes(only)) && (jour ? x.journal && (jour === 'all' || x.journal === jour) && !(jtopic && x.off) : !x.off || (only === 'Journals' && !jtopic)) && !(noFly && FLY.test(x.kind === 'software' ? x.title + ' ' + x.text : x.title))), mine = Object.values(saved).filter(hit);
   const n = k => k === 'all' ? live.length : k === 'saved' ? mine.length : live.filter(x => x.kind === k).length;
   $('#tabs').replaceChildren(...KINDS.map(([k, t]) => { const b = el('button', 'tab', t + ' '); b.append(el('small', '', n(k))); b.setAttribute('aria-pressed', k === kind); b.onclick = () => { kind = k; shown = 60; draw(); }; return b; }));
   const list = (kind === 'saved' ? mine : live.filter(x => kind === 'all' || x.kind === kind)).sort((a, b) => b.date.localeCompare(a.date) || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title));
@@ -286,7 +320,7 @@ function draw() {
   const box = $('#list'), out = []; let day = '';
   for (const x of list.slice(0, shown)) { const d = dayName(x.date); if (d !== day) out.push(el('h2', 'day', day = d)); const r = row(x); if (open.has(x.id)) { const t = r.querySelector('details'); if (t) t.open = true; } out.push(r); }
   if (list.length > shown) { const b = el('button', 'btn', `Show more (${list.length - shown} left)`); b.style.marginTop = '16px'; b.onclick = () => { shown += 60; draw(); }; out.push(b); }
-  if (!list.length) out.push(el('p', 'empty', kind === 'saved' ? 'Nothing saved yet. Press Save beside an item to keep it here.' : !on.size ? 'Choose at least one topic.' : busy ? 'Reading the sources…' : 'Nothing found. Try a longer period or more topics.'));
+  if (!list.length) out.push(el('p', 'empty', kind === 'saved' ? 'Nothing saved yet. Press Save beside an item to keep it here.' : busy ? 'Reading the sources…' : !on.size && !jour ? 'Choose at least one topic, or press a journal.' : jour && days < 30 ? `No new paper here in the last ${days} days. Choose “Last 30 days” above to see older ones.` : 'Nothing found. Try a longer period or more topics.'));
   box.replaceChildren(...out);
   const c = live.filter(isNew).length;
   $('#when').textContent = busy ? 'Reading the sources…' : last ? `Updated ${new Date(last).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}` + (c ? ` · ${c} new since your last visit` : '') : '';
@@ -297,6 +331,7 @@ $('#core').onclick = () => { on = new Set(TOPICS.filter(t => t[3]).map(t => t[0]
 $('#all').onclick = () => { on = new Set(TOPICS.map(t => t[0])); changed(); };
 $('#days').value = days; $('#days').onchange = e => { days = +e.target.value; keep('days', days); refresh(true); };
 $('#nofly').checked = noFly; $('#nofly').onchange = e => { noFly = e.target.checked; keep('nofly', noFly); draw(); };
+$('#jtopic').checked = jtopic; $('#jtopic').onchange = e => { jtopic = e.target.checked; keep('jtopic', jtopic); draw(); };
 $('#q').oninput = e => { words = e.target.value; shown = 60; draw(); };
 $('#reload').onclick = () => { if (!busy) refresh(); };
 setInterval(() => { if (!busy && Date.now() - last > EVERY && !document.hidden) refresh(); }, 30e3);

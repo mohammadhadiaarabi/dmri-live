@@ -12,6 +12,7 @@ your own browser.
 
 | In the page | Read from | What |
 |---|---|---|
+| Journals | [Crossref](https://www.crossref.org/) REST API; abstracts also from Europe PMC | every new paper in Imaging Neuroscience, NeuroImage, NeuroImage: Clinical and Human Brain Mapping |
 | PubMed papers | [Europe PMC](https://europepmc.org/) REST API, source MED | journal papers (PubMed and others) |
 | bioRxiv | [api.biorxiv.org](https://api.biorxiv.org/) for the last 7 days (neuroscience, bioinformatics, bioengineering); older ones through Europe PMC | new bioRxiv preprints (first versions) on the chosen topics |
 | medRxiv | api.biorxiv.org for the last 7 days; older ones through Europe PMC | new medRxiv preprints (first versions) on the chosen topics |
