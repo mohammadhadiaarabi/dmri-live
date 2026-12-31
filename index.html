@@ -114,7 +114,8 @@ const TOOLS = ['MRtrix3/mrtrix3', 'dipy/dipy', 'frankyeh/DSI-Studio', 'PennLINC/
   'scilus/scilpy', 'tractometry/pyAFQ', 'SlicerDMRI/whitematteranalysis', 'MICA-MNI/micapipe', 'marcotag93/TractEdit', 'tee-ar-ex/trx-python',
   'daducci/AMICO', 'rordenlab/dcm2niix', 'nipy/nibabel', 'fury-gl/fury', 'Deep-MI/FastSurfer', 'bids-standard/bids-specification', 'mohammadhadiaarabi/dmriplat'];
 // journals whose new papers are listed completely
-const JOURNALS = [['Imaging Neuroscience', ['2837-6056']], ['NeuroImage', ['1053-8119', '1095-9572']], ['NeuroImage: Clinical', ['2213-1582']], ['Human Brain Mapping', ['1065-9471', '1097-0193']]];
+const JOURNALS = [['Imaging Neuroscience', ['2837-6056']], ['NeuroImage', ['1053-8119', '1095-9572']], ['NeuroImage: Clinical', ['2213-1582']], ['Human Brain Mapping', ['1065-9471', '1097-0193']],
+  ['Magnetic Resonance in Medicine', ['0740-3194', '1522-2594']], ['Network Neuroscience', ['2472-1751']], ['Brain Structure and Function', ['1863-2653', '1863-2661']], ['Medical Image Analysis', ['1361-8415', '1361-8423']]];
 const KINDS = [['all', 'All'], ['paper', 'Papers'], ['preprint', 'Preprints'], ['software', 'Software'], ['release', 'New versions'], ['saved', 'Saved']];
 // a repository must say something about brains or imaging; other uses of the same words are left out
 const BRAIN = /brain|neuro|\bmri\b|dmri|fmri|tractogra|tractogram|tractometry|white.matter|nifti|cortex|cortical|imaging|\bbids\b/i;
@@ -160,10 +161,10 @@ async function europe(src, k, extra = '') {
 // Crossref has a paper as soon as its DOI exists; Europe PMC adds abstracts that the publisher does not give to Crossref
 async function journals() {
   const issn = JOURNALS.flatMap(j => j[1]), from = iso(Date.now() - days * DAY), ok = on.size ? about() : () => false, abs = new Map(); let note = '', pmc = null;
-  const ask = () => get('https://api.crossref.org/works?' + new URLSearchParams({filter: issn.map(i => 'issn:' + i).join(',') + ',from-created-date:' + from, sort: 'created', order: 'desc', rows: 400, select: 'DOI,ISSN,title,created,abstract,author'}));
+  const ask = () => get('https://api.crossref.org/works?' + new URLSearchParams({filter: issn.map(i => 'issn:' + i).join(',') + ',from-created-date:' + from, sort: 'created', order: 'desc', rows: 1000, select: 'DOI,ISSN,title,created,abstract,author'}));
   // Crossref sometimes refuses a request: wait and ask once more
   const [d] = await Promise.all([ask().catch(() => wait(4000).then(ask)).catch(e => e),
-    get('https://www.ebi.ac.uk/europepmc/webservices/rest/search?' + new URLSearchParams({query: `(${issn.map(i => `ISSN:"${i}"`).join(' OR ')}) AND FIRST_IDATE:[${from} TO ${iso(Date.now() + DAY)}]`, format: 'json', resultType: 'core', pageSize: 400}))
+    get('https://www.ebi.ac.uk/europepmc/webservices/rest/search?' + new URLSearchParams({query: `(${issn.map(i => `ISSN:"${i}"`).join(' OR ')}) AND FIRST_IDATE:[${from} TO ${iso(Date.now() + DAY)}]`, format: 'json', resultType: 'core', pageSize: 1000}))
       .then(e => { pmc = (e.resultList?.result || []).filter(x => x.doi); pmc.forEach(x => abs.set(x.doi.toLowerCase(), x.abstractText)); }, () => { note = 'some abstracts missing'; })]);
   let found = d.message?.items, total = d.message?.['total-results'];
   if (!found) { if (!pmc) throw d; note = 'from Europe PMC'; // it also lists older papers on the day they reach PubMed Central: leave these out
@@ -174,7 +175,7 @@ async function journals() {
       who: names((x.author || []).map(a => a.name || [a.given, a.family].filter(Boolean).join(' '))), text: (plain(x.abstract) || plain(abs.get(doi))).replace(/^abstract[\s:.]*/i, ''), url: 'https://doi.org/' + encodeURI(x.DOI)};
     one.off = !ok(one); return one;
   }).filter(x => x.journal && x.title && !/^(editorial board|issue information|cover image|front cover|back cover|inside (front|back))/i.test(x.title));
-  return {total: total > 400 ? total : list.length, list, note};
+  return {total: total > 1000 ? total : list.length, list, note};
 }
 // bioRxiv and medRxiv directly: Europe PMC can be more than a week behind them.
 // They cannot be searched by word, so the last 7 days are read and filtered here; older ones come from Europe PMC.
